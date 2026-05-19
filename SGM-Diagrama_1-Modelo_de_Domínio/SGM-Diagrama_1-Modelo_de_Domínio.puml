@@ -1,0 +1,225 @@
+@startuml SGM_01_Modelo
+
+skinparam classBackgroundColor #EEF3FB
+skinparam classBorderColor #2E5496
+skinparam classHeaderBackgroundColor #2E5496
+skinparam classFontColor #FFFFFF
+skinparam classAttributeFontColor #1F1F1F
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+skinparam arrowColor #2E5496
+skinparam arrowThickness 1.2
+skinparam packageBackgroundColor #F5F8FF
+skinparam packageBorderColor #4472C4
+skinparam shadowing false
+skinparam linetype ortho
+
+title SGM — Diagrama 1: Modelo de Domínio
+
+' ──────────────────────────────
+' ENUMS
+' ──────────────────────────────
+
+enum TitulacaoEnum {
+    GRADUACAO
+    ESPECIALIZACAO
+    MESTRADO
+    DOUTORADO
+}
+
+enum ModalidadeEnum {
+    PRESENCIAL
+    SEMIPRESENCIAL
+    EAD
+}
+
+enum PeriodoEnum {
+    PRIMEIRO
+    SEGUNDO
+}
+
+enum StatusMatriculaEnum {
+    ATIVA
+    CANCELADA
+    CONCLUIDA
+}
+
+' [NOVO] Necessário para suportar TurmaService.fecharTurma()
+enum StatusTurmaEnum {
+    ABERTA
+    FECHADA
+}
+
+' ──────────────────────────────
+' HIERARQUIA DE PESSOAS
+' ──────────────────────────────
+
+
+    abstract class Pessoa {
+        ' [CORRIGIDO] id centralizado aqui; herdado por todas as subclasses
+        - id    : Long
+        ' [CORRIGIDO] visibilidade alterada de # (protected) para - (private)
+        ' Subclasses acessam via getters herdados, não diretamente
+        - nome  : String
+        - cpf   : String
+        - email : String
+        --
+        + equals(Object) : boolean
+        + hashCode() : int
+    }
+
+    class Coordenador {
+        - matricula    : String
+        - departamento : String
+    }
+
+    note right of Coordenador
+        Ator principal do sistema.
+        Opera os serviços via interface
+        de usuário — não possui
+        associações diretas no domínio.
+    end note
+
+    class Professor {
+        - matricula    : String
+        - titulacao    : TitulacaoEnum
+        - departamento : String
+    }
+
+    class Aluno {
+        - matricula    : String
+        - periodoAtual : int
+    }
+
+
+' ──────────────────────────────
+' ESTRUTURA CURRICULAR
+' ──────────────────────────────
+
+
+    class Curso {
+        - id                : Long
+        - codigo            : String
+        - nome              : String
+        ' Valor regulatório (ex.: carga mínima exigida pelo MEC).
+        ' Não é calculado a partir das disciplinas — é um dado administrativo.
+        - cargaHorariaTotal : int
+        - modalidade        : ModalidadeEnum
+    }
+
+    class Semestre {
+        - id      : Long
+        - numero  : int
+        - ano     : int
+        - periodo : PeriodoEnum
+        ' [CORRIGIDO] Removidos calcularCargaHorariaTotal/Teorica/Pratica:
+        ' esses cálculos dependem de GradeCurricular e Disciplina,
+        ' violando o SRP. A responsabilidade pertence ao GradeCurricularService
+        ' e ao RelatorioService (Diagrama 3).
+    }
+
+    class Disciplina {
+        - id          : Long
+        - codigo      : String
+        - nome        : String
+        - chTeorica   : int
+        - chPratica   : int
+        - chDistancia : int
+        --
+        ' Cálculo local puro — sem dependências externas. Correto na entidade.
+        + getChTotal() : int
+    }
+
+    class GradeCurricular {
+        - id          : Long
+        - obrigatoria : boolean
+        ' [CORRIGIDO] Removido periodoSugerido : int
+        ' Esse dado é redundante com Semestre.numero, ao qual
+        ' GradeCurricular já pertence por composição.
+    }
+
+    class Turma {
+        - id      : Long
+        - codigo  : String
+        - vagas   : int
+        - horario : String
+        - sala    : String
+        ' [NOVO] Necessário para suportar fecharTurma() no TurmaService
+        - status  : StatusTurmaEnum
+        --
+        ' [CORRIGIDO] Parâmetro externo evita dependência oculta em Matricula.
+        ' Quem chama (TurmaService) busca o count via MatriculaDAO e repassa.
+        + getVagasDisponiveis(matriculasAtivas : int) : int
+        + temVaga(matriculasAtivas : int) : boolean
+    }
+
+    class Matricula {
+        - id            : Long
+        - dataMatricula : LocalDate
+        - status        : StatusMatriculaEnum
+        ' Double (wrapper) é correto: null enquanto matrícula está ATIVA
+        - notaFinal     : Double
+        - frequencia    : Double
+        --
+        ' [NOVO] Encapsula a transição de estado para CONCLUIDA.
+        ' Garante que notaFinal e frequencia só sejam atribuídos
+        ' atomicamente junto à mudança de status — sem brechas.
+        + concluir(notaFinal : double, frequencia : double) : void
+    }
+
+
+' ──────────────────────────────
+' HERANÇA
+' ──────────────────────────────
+
+Pessoa <|-- Coordenador
+Pessoa <|-- Professor
+Pessoa <|-- Aluno
+
+' ──────────────────────────────
+' RELACIONAMENTOS ACADÊMICOS
+' ──────────────────────────────
+
+' Composição: Semestre não existe fora de Curso
+Curso    "1"  *--  "1..*" Semestre         : compõe >
+
+' [CORRIGIDO] Agregação → Composição:
+' GradeCurricular não existe fora de Semestre
+Semestre "1"  *--  "*"    GradeCurricular  : compõe >
+
+' [CORRIGIDO] Multiplicidade "1..*" → "1":
+' cada entrada da grade referencia exatamente uma Disciplina
+GradeCurricular "*" --> "1" Disciplina     : referencia >
+
+' [CORRIGIDO] Rótulo "pré-requisito" → "exige >":
+' deixa explícito que a origem exige o destino como pré-requisito
+Disciplina "0..*" --> "0..*" Disciplina   : exige >
+
+' [CORRIGIDO] Navegabilidade invertida:
+' Turma guarda as chaves estrangeiras (é a "dona" das associações)
+Turma "*" --> "1" Disciplina              : pertence a >
+Turma "*" --> "1" Semestre                : ocorre em >
+Turma "*" --> "1" Professor               : ministrada por >
+
+' Aluno guarda referência ao seu Curso (chave estrangeira em Aluno)
+Aluno "*" --> "1" Curso                   : pertence a >
+
+' [CORRIGIDO] Navegabilidade invertida:
+' Matricula guarda as FKs de Aluno e Turma (é a classe de associação)
+Matricula "*" --> "1" Aluno               : pertence a >
+Matricula "*" --> "1" Turma               : refere-se a >
+
+' ──────────────────────────────
+' USO DE ENUMS
+' ──────────────────────────────
+
+Professor ..> TitulacaoEnum
+Curso     ..> ModalidadeEnum
+Semestre  ..> PeriodoEnum
+Matricula ..> StatusMatriculaEnum
+Turma     ..> StatusTurmaEnum
+
+@enduml
+
+
+

@@ -1,0 +1,197 @@
+@startuml SGM_02_Persistencia
+
+skinparam classBackgroundColor #EEF3FB
+skinparam classBorderColor #2E5496
+skinparam classHeaderBackgroundColor #2E5496
+skinparam classFontColor #FFFFFF
+skinparam classAttributeFontColor #1F1F1F
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+skinparam arrowColor #2E5496
+skinparam arrowThickness 1.2
+skinparam packageBackgroundColor #F5F8FF
+skinparam packageBorderColor #4472C4
+skinparam shadowing false
+skinparam linetype ortho
+
+title SGM — Diagrama 2: Camada de Persistência (DAOs)
+
+' ──────────────────────────────
+' REFERÊNCIAS AO MODELO
+' ──────────────────────────────
+package "model (referência)" #F9F9F9 {
+    class Curso           << (E,#AADDAA) entity >>
+    class Semestre        << (E,#AADDAA) entity >>
+    class Disciplina      << (E,#AADDAA) entity >>
+    class GradeCurricular << (E,#AADDAA) entity >>
+    class Professor       << (E,#AADDAA) entity >>
+    class Aluno           << (E,#AADDAA) entity >>
+    class Turma           << (E,#AADDAA) entity >>
+    class Matricula       << (E,#AADDAA) entity >>
+
+    ' [NOVO] Referência ao enum adicionado no Diagrama 1 revisado,
+    ' necessário para a assinatura de TurmaDAO.findByStatus()
+    enum StatusTurmaEnum  << (E,#AADDAA) enum >>
+}
+
+' ──────────────────────────────
+' INTERFACE GENÉRICA
+' ──────────────────────────────
+package "dao" #FFF0F0 {
+
+    interface GenericDAO<T, ID> {
+        + save(T) : void
+        + update(T) : void
+        + delete(ID) : void
+        + findById(ID) : Optional<T>
+        + findAll() : List<T>
+    }
+
+    ' ── CursoDAO ──────────────────────────────────────────
+    class CursoDAO {
+        + findAll() : List<Curso>
+        + findById(Long) : Optional<Curso>
+        ' [NOVO] Busca por identificador de negócio (codigo é único em Curso)
+        + findByCodigo(codigo : String) : Optional<Curso>
+        + save(Curso) : void
+        + update(Curso) : void
+        + delete(Long) : void
+    }
+
+    ' ── SemestreDAO ───────────────────────────────────────
+    class SemestreDAO {
+        + findAll() : List<Semestre>
+        + findById(Long) : Optional<Semestre>
+        + findByCurso(cursoId : Long) : List<Semestre>
+        + save(Semestre) : void
+        + update(Semestre) : void
+        + delete(Long) : void
+    }
+
+    ' ── DisciplinaDAO ─────────────────────────────────────
+    class DisciplinaDAO {
+        + findAll() : List<Disciplina>
+        + findById(Long) : Optional<Disciplina>
+        ' [NOVO] Busca por identificador de negócio (codigo é único em Disciplina)
+        + findByCodigo(codigo : String) : Optional<Disciplina>
+        + save(Disciplina) : void
+        + update(Disciplina) : void
+        + delete(Long) : void
+        ' [CORRIGIDO] Parâmetros nomeados: era addPreRequisito(Long, Long)
+        + addPreRequisito(disciplinaId : Long, preRequisitoId : Long) : void
+        + removePreRequisito(disciplinaId : Long, preRequisitoId : Long) : void
+        ' [NOVO] Necessário para MatriculaService.verificarPreRequisitos() (RF09)
+        + findPreRequisitos(disciplinaId : Long) : List<Disciplina>
+    }
+
+    ' ── GradeCurricularDAO ────────────────────────────────
+    ' [CORRIGIDO] Passa a implementar GenericDAO<GradeCurricular, Long>
+    ' pois a entidade possui id : Long no modelo de domínio (Diagrama 1).
+    ' A chave composta do delete original era inconsistente com esse id.
+    class GradeCurricularDAO {
+        + save(GradeCurricular) : void
+        ' [CORRIGIDO] delete(Long semestreId, Long disciplinaId) →
+        ' delete(Long id) — alinhado com o id da entidade
+        + delete(id : Long) : void
+        ' [NOVO] Ausentes no original; necessários para cumprir o
+        ' contrato de GenericDAO e permitir edição de obrigatoria
+        + update(GradeCurricular) : void
+        + findById(id : Long) : Optional<GradeCurricular>
+        + findAll() : List<GradeCurricular>
+        + findBySemestre(semestreId : Long) : List<GradeCurricular>
+        + findByCurso(cursoId : Long) : List<GradeCurricular>
+    }
+
+    ' ── ProfessorDAO ──────────────────────────────────────
+    class ProfessorDAO {
+        + findAll() : List<Professor>
+        + findById(Long) : Optional<Professor>
+        ' [NOVO] Busca por identificador de negócio (matricula é única em Professor)
+        + findByMatricula(matricula : String) : Optional<Professor>
+        + save(Professor) : void
+        + update(Professor) : void
+        + delete(Long) : void
+    }
+
+    ' ── AlunoDAO ──────────────────────────────────────────
+    class AlunoDAO {
+        + findAll() : List<Aluno>
+        + findById(Long) : Optional<Aluno>
+        ' [NOVO] Busca por identificador de negócio (matricula é única em Aluno)
+        + findByMatricula(matricula : String) : Optional<Aluno>
+        + findByCurso(cursoId : Long) : List<Aluno>
+        + save(Aluno) : void
+        + update(Aluno) : void
+        + delete(Long) : void
+    }
+
+    ' ── TurmaDAO ──────────────────────────────────────────
+    class TurmaDAO {
+        + findAll() : List<Turma>
+        + findById(Long) : Optional<Turma>
+        ' [NOVO] Busca por identificador de negócio (codigo é único em Turma)
+        + findByCodigo(codigo : String) : Optional<Turma>
+        + findByProfessor(professorId : Long) : List<Turma>
+        + findBySemestre(semestreId : Long) : List<Turma>
+        ' [NOVO] Necessário após adição de status : StatusTurmaEnum em Turma
+        ' ex.: listar apenas turmas ABERTAS disponíveis para matrícula
+        + findByStatus(status : StatusTurmaEnum) : List<Turma>
+        + save(Turma) : void
+        + update(Turma) : void
+        + delete(Long) : void
+    }
+
+    ' ── MatriculaDAO ──────────────────────────────────────
+    ' [CORRIGIDO] Removida a implementação de GenericDAO.
+    ' Matrículas têm valor histórico e nunca são deletadas fisicamente —
+    ' apenas canceladas via update de status (regra de negócio).
+    ' Implementar GenericDAO obrigaria a fornecer delete() e findAll(),
+    ' quebrando o contrato (LSP) ou expondo uma operação proibida.
+    ' MatriculaDAO declara apenas os métodos que fazem sentido no domínio.
+    class MatriculaDAO {
+        + findById(id : Long) : Optional<Matricula>
+        + findAll() : List<Matricula>
+        + findByAluno(alunoId : Long) : List<Matricula>
+        + findByTurma(turmaId : Long) : List<Matricula>
+        + findConcluidas(alunoId : Long) : List<Matricula>
+        + save(Matricula) : void
+        + update(Matricula) : void
+    }
+
+    note right of MatriculaDAO
+        Não implementa GenericDAO
+        intencionalmente: matrículas
+        não são deletadas — apenas
+        canceladas via update de status.
+    end note
+}
+
+' ──────────────────────────────
+' REALIZAÇÃO DA INTERFACE
+' ──────────────────────────────
+' [CORRIGIDO] GradeCurricularDAO adicionado; MatriculaDAO removido
+GenericDAO <|.. CursoDAO
+GenericDAO <|.. SemestreDAO
+GenericDAO <|.. DisciplinaDAO
+GenericDAO <|.. GradeCurricularDAO
+GenericDAO <|.. ProfessorDAO
+GenericDAO <|.. AlunoDAO
+GenericDAO <|.. TurmaDAO
+
+' ──────────────────────────────
+' DEPENDÊNCIA DAO → MODEL
+' ──────────────────────────────
+CursoDAO           ..> Curso
+SemestreDAO        ..> Semestre
+DisciplinaDAO      ..> Disciplina
+GradeCurricularDAO ..> GradeCurricular
+ProfessorDAO       ..> Professor
+AlunoDAO           ..> Aluno
+TurmaDAO           ..> Turma
+TurmaDAO           ..> StatusTurmaEnum
+MatriculaDAO       ..> Matricula
+
+@enduml
+
+
+

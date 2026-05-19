@@ -1,0 +1,85 @@
+@startuml SGM_00_Pacotes
+skinparam packageBackgroundColor #EEF3FB
+skinparam packageBorderColor #2E5496
+skinparam packageFontColor #1F1F1F
+skinparam packageFontSize 14
+skinparam packageFontStyle bold
+skinparam arrowColor #2E5496
+skinparam arrowThickness 1.4
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 80
+
+title SGM — Diagrama 0: Visão Geral de Pacotes
+
+package "model.pessoa" {
+    [Pessoa\n Coordenador\n Professor\n Aluno]
+}
+
+package "model.academico" {
+    [Curso\n Semestre\n Disciplina\n GradeCurricular\n Turma\n Matricula]
+}
+
+package "enums" {
+    [TitulacaoEnum\n ModalidadeEnum\n PeriodoEnum\n StatusMatriculaEnum]
+}
+
+package "dao" {
+    [GenericDAO\n CursoDAO\n SemestreDAO\n DisciplinaDAO\n GradeCurricularDAO\n ProfessorDAO\n AlunoDAO\n TurmaDAO\n MatriculaDAO]
+}
+
+package "service" {
+    [CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService]
+}
+
+package "dto" {
+    [RelatorioCargaHorariaDTO\n RelatorioGradeCurricularDTO\n SemestreGradeDTO\n DisciplinaGradeDTO]
+}
+
+package "ui" {
+    [MainMenu\n CursoUI\n DisciplinaUI\n TurmaUI\n MatriculaUI]
+}
+
+package "util" {
+    [ConexaoBD\n ValidadorCPF]
+}
+
+' model.pessoa usa enums
+[Pessoa\n Coordenador\n Professor\n Aluno]          ..>  [TitulacaoEnum\n ModalidadeEnum\n PeriodoEnum\n StatusMatriculaEnum]
+
+' model.academico usa enums
+[Curso\n Semestre\n Disciplina\n GradeCurricular\n Turma\n Matricula] ..> [TitulacaoEnum\n ModalidadeEnum\n PeriodoEnum\n StatusMatriculaEnum]
+
+' model.academico referencia model.pessoa
+[Curso\n Semestre\n Disciplina\n GradeCurricular\n Turma\n Matricula] ..> [Pessoa\n Coordenador\n Professor\n Aluno]
+
+' dao depende de ambos os pacotes model
+[GenericDAO\n CursoDAO\n SemestreDAO\n DisciplinaDAO\n GradeCurricularDAO\n ProfessorDAO\n AlunoDAO\n TurmaDAO\n MatriculaDAO] ..> [Curso\n Semestre\n Disciplina\n GradeCurricular\n Turma\n Matricula]
+[GenericDAO\n CursoDAO\n SemestreDAO\n DisciplinaDAO\n GradeCurricularDAO\n ProfessorDAO\n AlunoDAO\n TurmaDAO\n MatriculaDAO] ..> [Pessoa\n Coordenador\n Professor\n Aluno]
+
+' dao usa util para conexão
+[GenericDAO\n CursoDAO\n SemestreDAO\n DisciplinaDAO\n GradeCurricularDAO\n ProfessorDAO\n AlunoDAO\n TurmaDAO\n MatriculaDAO] ..> [ConexaoBD\n ValidadorCPF]
+
+' service depende de dao e model
+[CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService] ..> [GenericDAO\n CursoDAO\n SemestreDAO\n DisciplinaDAO\n GradeCurricularDAO\n ProfessorDAO\n AlunoDAO\n TurmaDAO\n MatriculaDAO]
+[CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService] ..> [Curso\n Semestre\n Disciplina\n GradeCurricular\n Turma\n Matricula]
+[CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService] ..> [Pessoa\n Coordenador\n Professor\n Aluno]
+
+' service produz dto
+[CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService] ..> [RelatorioCargaHorariaDTO\n RelatorioGradeCurricularDTO\n SemestreGradeDTO\n DisciplinaGradeDTO]
+
+' ui depende de service e dto
+[MainMenu\n CursoUI\n DisciplinaUI\n TurmaUI\n MatriculaUI] ..> [CursoService\n SemestreService\n DisciplinaService\n GradeCurricularService\n ProfessorService\n AlunoService\n TurmaService\n MatriculaService\n RelatorioService]
+[MainMenu\n CursoUI\n DisciplinaUI\n TurmaUI\n MatriculaUI] ..> [RelatorioCargaHorariaDTO\n RelatorioGradeCurricularDTO\n SemestreGradeDTO\n DisciplinaGradeDTO]
+
+note bottom of [ConexaoBD\n ValidadorCPF]
+  ConexaoBD centraliza a conexão
+  JDBC com o banco de dados.
+  ValidadorCPF valida o CPF
+  antes de persistir.
+end note
+
+@enduml
+
+

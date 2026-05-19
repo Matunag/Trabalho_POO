@@ -1,0 +1,244 @@
+@startuml SGM_03_Servicos
+
+skinparam classBackgroundColor #EEF3FB
+skinparam classBorderColor #2E5496
+skinparam classHeaderBackgroundColor #2E5496
+skinparam classFontColor #FFFFFF
+skinparam classAttributeFontColor #1F1F1F
+skinparam classFontSize 13
+skinparam classAttributeFontSize 12
+skinparam arrowColor #2E5496
+skinparam arrowThickness 1.2
+skinparam packageBackgroundColor #F5F8FF
+skinparam packageBorderColor #4472C4
+skinparam shadowing false
+skinparam linetype ortho
+
+title SGM — Diagrama 3: Camada de Serviço e DTOs
+
+' ──────────────────────────────
+' REFERÊNCIAS AOS DAOs
+' ──────────────────────────────
+package "dao (referência)" #F9F9F9 {
+    class CursoDAO           << (D,#FFAAAA) dao >>
+    class SemestreDAO        << (D,#FFAAAA) dao >>
+    class DisciplinaDAO      << (D,#FFAAAA) dao >>
+    class GradeCurricularDAO << (D,#FFAAAA) dao >>
+    class ProfessorDAO       << (D,#FFAAAA) dao >>
+    class AlunoDAO           << (D,#FFAAAA) dao >>
+    class TurmaDAO           << (D,#FFAAAA) dao >>
+    class MatriculaDAO       << (D,#FFAAAA) dao >>
+
+    ' [NOVO] Necessário para a assinatura de TurmaService.listarTurmasPorStatus()
+    enum StatusTurmaEnum     << (D,#FFAAAA) enum >>
+}
+
+' ──────────────────────────────
+' DTOs
+' ──────────────────────────────
+package "dto" #FAFAFA {
+
+    class RelatorioCargaHorariaDTO {
+        + semestreNumero  : int
+        + totalTeorica    : int
+        + totalPratica    : int
+        + totalDistancia  : int
+        + totalGeral      : int
+    }
+
+    class RelatorioGradeCurricularDTO {
+        + nomeCurso : String
+        + semestres : List<SemestreGradeDTO>
+    }
+
+    class SemestreGradeDTO {
+        + numero      : int
+        + disciplinas : List<DisciplinaGradeDTO>
+    }
+
+    class DisciplinaGradeDTO {
+        + codigo        : String
+        + nome          : String
+        + chTotal       : int
+        + obrigatoria   : boolean
+        + preRequisitos : List<String>
+    }
+
+    RelatorioGradeCurricularDTO "1" *-- "*" SemestreGradeDTO
+    SemestreGradeDTO            "1" *-- "*" DisciplinaGradeDTO
+}
+
+' ──────────────────────────────
+' SERVICES
+' ──────────────────────────────
+package "service" #F5FFF5 {
+
+    ' ── CursoService ──────────────────────────────────────
+    ' Depende de SemestreDAO e AlunoDAO para verificar integridade
+    ' referencial antes de excluir (RNF05)
+    class CursoService {
+        --
+        + cadastrarCurso(curso : Curso) : void
+        + editarCurso(curso : Curso) : void
+        + excluirCurso(cursoId : Long) : void
+        + listarCursos() : List<Curso>
+        + buscarPorId(cursoId : Long) : Curso
+    }
+
+    ' ── SemestreService ───────────────────────────────────
+    class SemestreService {
+        --
+        ' [CORRIGIDO] Parâmetro nomeado: era cadastrarSemestre(Semestre, Long)
+        + cadastrarSemestre(semestre : Semestre, cursoId : Long) : void
+        + editarSemestre(semestre : Semestre) : void
+        + excluirSemestre(semestreId : Long) : void
+        + listarPorCurso(cursoId : Long) : List<Semestre>
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(semestreId : Long) : Semestre
+    }
+
+    ' ── DisciplinaService ─────────────────────────────────
+    class DisciplinaService {
+        --
+        + cadastrarDisciplina(disciplina : Disciplina) : void
+        + editarDisciplina(disciplina : Disciplina) : void
+        + excluirDisciplina(disciplinaId : Long) : void
+        + listarDisciplinas() : List<Disciplina>
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(disciplinaId : Long) : Disciplina
+        ' [CORRIGIDO] Parâmetros nomeados: era adicionarPreRequisito(Long, Long)
+        + adicionarPreRequisito(disciplinaId : Long, preRequisitoId : Long) : void
+        + removerPreRequisito(disciplinaId : Long, preRequisitoId : Long) : void
+    }
+
+    ' ── GradeCurricularService ────────────────────────────
+    class GradeCurricularService {
+        --
+        ' [CORRIGIDO] Parâmetros nomeados: era vincularDisciplina(Long, Long, boolean)
+        + vincularDisciplina(semestreId : Long, disciplinaId : Long, obrigatoria : boolean) : void
+        ' [CORRIGIDO] Dois Long → um Long: após correção do Diagrama 1/2,
+        ' GradeCurricular tem id próprio. A chave composta era inconsistente.
+        + desvincularDisciplina(gradeCurricularId : Long) : void
+        ' [CORRIGIDO] Parâmetro nomeado: era listarDisciplinasPorSemestre(Long)
+        + listarDisciplinasPorSemestre(semestreId : Long) : List<GradeCurricular>
+        ' [CORRIGIDO] Parâmetro nomeado: era calcularCargaHoraria(Long)
+        + calcularCargaHoraria(semestreId : Long) : RelatorioCargaHorariaDTO
+    }
+
+    ' ── ProfessorService ──────────────────────────────────
+    class ProfessorService {
+        --
+        + cadastrarProfessor(professor : Professor) : void
+        + editarProfessor(professor : Professor) : void
+        + excluirProfessor(professorId : Long) : void
+        + listarProfessores() : List<Professor>
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(professorId : Long) : Professor
+    }
+
+    ' ── AlunoService ──────────────────────────────────────
+    class AlunoService {
+        --
+        + cadastrarAluno(aluno : Aluno) : void
+        + editarAluno(aluno : Aluno) : void
+        + excluirAluno(alunoId : Long) : void
+        + listarAlunos() : List<Aluno>
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(alunoId : Long) : Aluno
+    }
+
+    ' ── TurmaService ──────────────────────────────────────
+    class TurmaService {
+        --
+        + abrirTurma(turma : Turma) : void
+        + fecharTurma(turmaId : Long) : void
+        ' [NOVO] Expõe a funcionalidade de TurmaDAO.findByStatus()
+        ' adicionado no Diagrama 2 revisado
+        + listarTurmasPorStatus(status : StatusTurmaEnum) : List<Turma>
+        + listarTurmasPorProfessor(professorId : Long) : List<Turma>
+        + listarTurmasPorSemestre(semestreId : Long) : List<Turma>
+        ' [NOVO] Busca o count de matrículas ativas via MatriculaDAO
+        ' e alimenta Turma.getVagasDisponiveis(matriculasAtivas) e
+        ' Turma.temVaga(matriculasAtivas) corrigidos no Diagrama 1
+        + contarMatriculasAtivas(turmaId : Long) : int
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(turmaId : Long) : Turma
+    }
+
+    ' ── MatriculaService ──────────────────────────────────
+    class MatriculaService {
+        --
+        ' [CORRIGIDO] Parâmetros nomeados: era realizarMatricula(Long, Long)
+        + realizarMatricula(alunoId : Long, turmaId : Long) : Matricula
+        + cancelarMatricula(matriculaId : Long) : void
+        ' [CORRIGIDO] Recebe IDs em vez de objetos de domínio — consistente
+        ' com todos os outros métodos do service. O service busca os
+        ' objetos internamente via AlunoDAO e DisciplinaDAO.
+        + verificarPreRequisitos(alunoId : Long, disciplinaId : Long) : boolean
+        + listarMatriculasPorAluno(alunoId : Long) : List<Matricula>
+        ' [NOVO] Ausente no original; necessário para consistência de API
+        + buscarPorId(matriculaId : Long) : Matricula
+    }
+
+    ' ── RelatorioService ──────────────────────────────────
+    class RelatorioService {
+        --
+        ' [CORRIGIDO] Parâmetro nomeado: era gerarGradeCurricular(Long)
+        + gerarGradeCurricular(cursoId : Long) : RelatorioGradeCurricularDTO
+        ' [CORRIGIDO] Parâmetro nomeado: era calcularCargaHorariaPorSemestre(Long)
+        + calcularCargaHorariaPorSemestre(cursoId : Long) : List<RelatorioCargaHorariaDTO>
+    }
+}
+
+' ──────────────────────────────
+' SERVICE → DAO
+' ──────────────────────────────
+
+CursoService           ..> CursoDAO
+CursoService           ..> SemestreDAO
+CursoService           ..> AlunoDAO
+
+SemestreService        ..> SemestreDAO
+SemestreService        ..> CursoDAO
+
+DisciplinaService      ..> DisciplinaDAO
+
+GradeCurricularService ..> GradeCurricularDAO
+GradeCurricularService ..> SemestreDAO
+GradeCurricularService ..> DisciplinaDAO
+
+ProfessorService       ..> ProfessorDAO
+
+AlunoService           ..> AlunoDAO
+AlunoService           ..> CursoDAO
+
+TurmaService           ..> TurmaDAO
+TurmaService           ..> DisciplinaDAO
+TurmaService           ..> SemestreDAO
+TurmaService           ..> ProfessorDAO
+' [NOVO] Necessário para TurmaService.contarMatriculasAtivas()
+TurmaService           ..> MatriculaDAO
+
+MatriculaService       ..> MatriculaDAO
+MatriculaService       ..> TurmaDAO
+MatriculaService       ..> AlunoDAO
+MatriculaService       ..> DisciplinaDAO
+
+RelatorioService       ..> CursoDAO
+RelatorioService       ..> GradeCurricularDAO
+RelatorioService       ..> SemestreDAO
+' [NOVO] Necessário para popular DisciplinaGradeDTO.preRequisitos
+' via DisciplinaDAO.findPreRequisitos() adicionado no Diagrama 2
+RelatorioService       ..> DisciplinaDAO
+
+' ──────────────────────────────
+' SERVICE → DTO (produz)
+' ──────────────────────────────
+GradeCurricularService ..> RelatorioCargaHorariaDTO    : produz
+RelatorioService       ..> RelatorioGradeCurricularDTO : produz
+RelatorioService       ..> RelatorioCargaHorariaDTO    : produz
+
+@enduml
+
+
+
