@@ -1,0 +1,1 @@
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"br.ufg.sgm.dao"},{"l":"br.ufg.sgm.dto"},{"l":"br.ufg.sgm.exception"},{"l":"br.ufg.sgm.model.academico"},{"l":"br.ufg.sgm.model.enums"},{"l":"br.ufg.sgm.model.pessoa"},{"l":"br.ufg.sgm.service"},{"l":"br.ufg.sgm.ui"},{"l":"br.ufg.sgm.util"}];updateSearchResults();

@@ -1,0 +1,9 @@
+br.ufg.sgm.dao
+br.ufg.sgm.dto
+br.ufg.sgm.exception
+br.ufg.sgm.model.academico
+br.ufg.sgm.model.enums
+br.ufg.sgm.model.pessoa
+br.ufg.sgm.service
+br.ufg.sgm.ui
+br.ufg.sgm.util
